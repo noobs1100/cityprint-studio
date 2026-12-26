@@ -48,21 +48,86 @@
         <path d="M2 7l9-4 10 4 9-4v22l-9 4-10-4-9 4zM11 3v22M21 7v22M2 21l9-10 10 8 9-9" />
       </svg>
       Cityprint
-      <button id="dark" aria-label="Toggle dark mode">◐</button><button id="library">Library</button
-      ><button id="reset">↺ Reset</button>
+      <button id="dark" aria-label="Toggle dark mode" aria-pressed="false">
+        <svg aria-hidden="true" class="icon" viewBox="0 0 24 24">
+          <path d="M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z" />
+        </svg></button
+      ><button id="library">
+        <svg aria-hidden="true" class="icon" viewBox="0 0 24 24">
+          <path d="M4 4v16m5-16v16m5-15 5 15" /></svg
+        >Library</button
+      ><button id="reset">
+        <svg aria-hidden="true" class="icon" viewBox="0 0 24 24">
+          <path d="M4 4v6h6M4 10a8 8 0 1 1 1 7" /></svg
+        >Reset
+      </button>
     </header>
     <main>
       <section>
-        <h1>Map studio</h1>
+        <div class="mast">
+          <h1>Map studio</h1>
+          <svg aria-hidden="true" viewBox="0 0 140 76">
+            <defs>
+              <path
+                id="contour"
+                d="M-72 9C-62-21-25-8-18-39S39-67 50-24 69 7 30 22 14 67-22 47-82 39-72 9Z"
+              />
+            </defs>
+            <g transform="translate(106 15)">
+              <use href="#contour" transform="scale(0.2)" />
+              <use href="#contour" transform="scale(0.3)" />
+              <use href="#contour" transform="scale(0.4)" />
+              <use href="#contour" transform="scale(0.5)" />
+              <use href="#contour" transform="scale(0.6)" />
+              <use href="#contour" transform="scale(0.7)" />
+              <use href="#contour" transform="scale(0.8)" />
+              <use href="#contour" transform="scale(0.9)" />
+              <use href="#contour" transform="scale(1.0)" />
+              <use href="#contour" transform="scale(1.1)" />
+              <use href="#contour" transform="scale(1.2)" />
+              <use href="#contour" transform="scale(1.3)" />
+              <use href="#contour" transform="scale(1.4)" />
+              <use href="#contour" transform="scale(1.5)" />
+              <use href="#contour" transform="scale(1.6)" />
+              <use href="#contour" transform="scale(1.7)" />
+              <use href="#contour" transform="scale(1.8)" />
+              <use href="#contour" transform="scale(1.9)" />
+              <use href="#contour" transform="scale(2.0)" />
+            </g>
+          </svg>
+        </div>
         <nav aria-label="Poster settings">
-          <button aria-controls="mapPanel" aria-pressed="true">Map</button>
-          <button aria-controls="stylePanel" aria-pressed="false">Style</button>
-          <button aria-controls="textPanel" aria-pressed="false">Text</button>
-          <button aria-controls="extras" aria-pressed="false">Tools</button>
+          <button aria-controls="mapPanel" aria-pressed="true">
+            <svg aria-hidden="true" class="icon" viewBox="0 0 24 24">
+              <path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16" /></svg
+            >Map
+          </button>
+          <button aria-controls="stylePanel" aria-pressed="false">
+            <svg aria-hidden="true" class="icon" viewBox="0 0 24 24">
+              <path d="M4 4h6v16a3 3 0 0 1-6 0zM10 11l6-6 4 4-10 10m5-5h6v7H10M7 18h.1" /></svg
+            >Style
+          </button>
+          <button aria-controls="textPanel" aria-pressed="false">
+            <svg aria-hidden="true" class="icon" viewBox="0 0 24 24">
+              <path d="M4 7V4h16v3M12 4v16m-4 0h8" /></svg
+            >Text
+          </button>
+          <button aria-controls="extras" aria-pressed="false">
+            <svg aria-hidden="true" class="icon" viewBox="0 0 24 24">
+              <path d="M3 7h5m4 0h9M3 17h10m4 0h4M8 5h4v4H8zM13 15h4v4h-4z" /></svg
+            >Tools
+          </button>
         </nav>
         <div class="panel active" id="mapPanel">
           <form id="search">
-            <label for="city">Location</label>
+            <div class="location">
+              <label for="city">Location</label
+              ><button type="button" id="browse">
+                <svg aria-hidden="true" class="icon" viewBox="0 0 24 24">
+                  <path d="M3 21h18M5 21V6h8v15m0-11h6v11M9 10v1m0 4v1m7-2v2" /></svg
+                >Browse cities
+              </button>
+            </div>
             <div class="row">
               <input
                 id="city"
@@ -92,9 +157,19 @@
 
           <label for="area">Map height <output id="distance"></output></label>
           <input type="range" id="area" min="8" max="700" value="216" />
-          <div class="row">
-            <button class="alt" id="browse">Cities</button><button class="alt" id="center">Center</button
-            ><button class="alt" id="grid" aria-pressed="false">Grid</button>
+          <div class="row actions">
+            <button class="alt" id="center">
+              <svg aria-hidden="true" class="icon" viewBox="0 0 24 24">
+                <path
+                  d="M12 2v4m0 12v4M2 12h4m12 0h4M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0"
+                /></svg
+              >Recenter
+            </button>
+            <button class="alt" id="grid" aria-pressed="false">
+              <svg aria-hidden="true" class="icon" viewBox="0 0 24 24">
+                <path d="M3 3h18v18H3zM9 3v18m6-18v18M3 9h18M3 15h18" /></svg
+              >Grid
+            </button>
           </div>
           <small id="stats"></small>
         </div>
@@ -152,45 +227,58 @@
             <button id="share" class="alt">Copy link</button><button id="email" class="alt">Send</button>
           </div>
         </div>
-        <label class="ratio"
-          >Output<select id="format">
-            <option value="">Custom ratio</option>
-            <optgroup label="Print · 300 DPI">
-              <option value="1500,2100">5 × 7 in</option>
-              <option value="2400,3000">8 × 10 in</option>
-              <option value="3300,4200">11 × 14 in</option>
-              <option value="4800,6000">16 × 20 in</option>
-              <option value="1748,2480">A5</option>
-              <option value="3000,3000">10 × 10 in</option>
-              <option value="2480,3508">A4</option>
-              <option value="3600,4800">Poster</option>
-              <option value="2700,1050">Mug wrap · 9 × 3½</option>
-            </optgroup>
-            <optgroup label="Digital">
-              <option value="1080,1080">Instagram</option>
-              <option value="1080,1920">Phone</option>
-              <option value="2160,3840">Phone 4K</option>
-              <option value="1920,1080">HD</option>
-              <option value="3840,2160">4K</option>
-            </optgroup>
-          </select></label
-        >
-        <div class="row" id="printOptions" hidden>
-          <select id="dpi" aria-label="Resolution">
-            <option value="150">150 DPI</option>
-            <option value="200">200 DPI</option>
-            <option selected value="300">300 DPI</option></select
-          ><button id="flip" class="alt">Rotate</button
-          ><label class="check"
-            ><input type="checkbox" id="bleed" title="Add ⅛ inch per edge" />Bleed</label
+        <div class="export">
+          <h2>Export poster</h2>
+          <label class="ratio"
+            >Output size<select id="format">
+              <option value="">Custom ratio</option>
+              <optgroup label="Print">
+                <option value="1500,2100">5 × 7 in</option>
+                <option value="2400,3000">8 × 10 in</option>
+                <option value="3300,4200">11 × 14 in</option>
+                <option value="4800,6000">16 × 20 in</option>
+                <option value="1748,2480">A5</option>
+                <option value="3000,3000">10 × 10 in</option>
+                <option value="2480,3508">A4</option>
+                <option value="3600,4800">Poster</option>
+                <option value="2700,1050">Mug wrap · 9 × 3½</option>
+              </optgroup>
+              <optgroup label="Digital">
+                <option value="1080,1080">Instagram</option>
+                <option value="1080,1920">Phone</option>
+                <option value="2160,3840">Phone 4K</option>
+                <option value="1920,1080">HD</option>
+                <option value="3840,2160">4K</option>
+              </optgroup>
+            </select></label
           >
+          <div class="row" id="printOptions" hidden>
+            <select id="dpi" aria-label="Resolution">
+              <option value="150">150 DPI</option>
+              <option value="200">200 DPI</option>
+              <option selected value="300">300 DPI</option></select
+            ><button id="flip" class="alt">Rotate</button
+            ><label class="check"
+              ><input type="checkbox" id="bleed" title="Add ⅛ inch per edge" />Bleed</label
+            >
+          </div>
+          <small id="boundaryName"></small>
+          <div id="status" role="status">Loading map…</div>
+          <div class="row downloads">
+            <button id="png" disabled>
+              <svg aria-hidden="true" class="icon" viewBox="0 0 24 24">
+                <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" /></svg
+              >PNG</button
+            ><button id="svg" disabled>
+              <svg aria-hidden="true" class="icon" viewBox="0 0 24 24">
+                <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" /></svg
+              >SVG
+            </button>
+          </div>
+          <div class="row descriptions">
+            <small id="dimensions">3600 × 4800 px</small><small>Scalable vector</small>
+          </div>
         </div>
-        <small id="boundaryName"></small>
-        <div id="status" role="status">Loading map…</div>
-        <div class="row">
-          <button id="png" disabled>↓ &nbsp; PNG</button><button id="svg" disabled>↓ &nbsp; SVG</button>
-        </div>
-        <small><span id="dimensions">3600 × 4800 px</span> &nbsp; / &nbsp; Scalable vector</small>
         <small
           ><a href="licenses.txt">Credits</a> · Search by
           <a href="https://photon.komoot.io/">Photon</a> and

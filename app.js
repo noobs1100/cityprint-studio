@@ -181,6 +181,7 @@ function sync() {
     const el = $(k)
     if (el.type === 'checkbox') el.checked = s[k]
     else el.value = s[k]
+    if (el.type === 'range') updateTrack(el)
   }
   $('city').value = label(place)
 }
@@ -189,7 +190,7 @@ function draw() {
   const t = themes[s.theme],
     { w, h } = frame(s)
   $('palette').textContent = t.slug === 'default' ? 'PrettyMaps Default' : t.name
-  $('distance').textContent = (s.area / 10).toFixed(1) + ' km'
+  showDistance()
   $('dimensions').textContent = w + ' × ' + h + ' px'
   $('printOptions').hidden = !s.format
   $('bleed').parentElement.hidden = $('dpi').hidden = !printSize(s)
@@ -1159,9 +1160,22 @@ $('batchBtn').onclick = () => {
     }),
   )
 }
+function updateTrack(slider) {
+  slider.style.setProperty(
+    '--level',
+    ((slider.value - slider.min) / (slider.max - slider.min)) * 100 + '%',
+  )
+}
+function showDistance() {
+  const slider = $('area')
+  const distance = (s.area / 10).toFixed(1) + ' km'
+  $('distance').textContent = distance
+  slider.setAttribute('aria-valuetext', distance)
+  updateTrack(slider)
+}
 function quick() {
   const { scale } = frame(s)
-  $('distance').textContent = (s.area / 10).toFixed(1) + ' km'
+  showDistance()
   $('roads')?.setAttribute(
     'transform',
     'translate(405 540) scale(' + scale + ') translate(' + -s.cx + ' ' + -s.cy + ')',
@@ -1272,6 +1286,7 @@ for (const k of fields) {
       sync()
     }
   }
+  if (k === 'ts' || k === 'ss') el.oninput = () => updateTrack(el)
   if (k === 'area')
     el.oninput = () => {
       update()
@@ -1300,8 +1315,16 @@ function panel(tab) {
   }
 }
 for (const b of document.querySelectorAll('nav button')) b.onclick = () => panel(b)
-document.body.classList.toggle('dark', !!read('dark', false))
-$('dark').onclick = () => store('dark', document.body.classList.toggle('dark'))
+function setDark(on) {
+  document.body.classList.toggle('dark', on)
+  $('dark').setAttribute('aria-pressed', on)
+}
+setDark(!!read('dark', false))
+$('dark').onclick = () => {
+  const on = !document.body.classList.contains('dark')
+  setDark(on)
+  store('dark', on)
+}
 $('reset').onclick = () =>
   task(async () => {
     panel(document.querySelector('nav button'))
