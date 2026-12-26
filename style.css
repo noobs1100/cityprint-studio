@@ -1,0 +1,38 @@
+* { box-sizing:border-box }
+body { margin:0; color:#203e36; background:#fffefa; font:15px Arial,sans-serif }
+header,.row,.check,#swatches { display:flex; align-items:center; gap:12px }
+header { height:72px; border-bottom:1px solid #dedfd7; padding:0 4%; font:bold 28px Georgia; letter-spacing:-1px }
+header button { margin-left:auto; background:none; color:inherit; border:none; padding:0 }
+main { display:grid; grid-template-columns:clamp(360px,32%,470px) 1fr; min-height:calc(100dvh - 72px) }
+section { padding:36px 10%; align-self:center }
+h1 { font:normal 42px Georgia; letter-spacing:-1.6px; margin:0 0 32px }
+label,legend { display:block; font-size:14px; font-weight:600; width:100%; padding:0 }
+input,button { font:inherit; border-radius:9px; border:1px solid #cdd3cb; color:inherit; background:transparent; min-width:0; width:100%; padding:13px; margin-top:10px; accent-color:#225647 }
+input { font-size:16px; font-weight:400 }
+button { cursor:pointer; font-weight:600; background:#204b40; color:white; border-color:#204b40 }
+button:hover { opacity:.8 }
+button:disabled { opacity:.45; cursor:wait }
+header button,form button,.check input { width:auto }
+form button { display:grid; place-items:center }
+#status { font-size:13px; line-height:1.5; color:#93441c; padding:7px 0 16px }
+output { float:right; color:#55746b; font-weight:400 }
+input[type=range] { margin:14px 0 0; padding:0; cursor:pointer }
+fieldset { padding:0; border:0; margin:28px 0; min-width:0 }
+#swatches { justify-content:space-between; margin:16px 3px 0; gap:6px }
+#swatches button { border-radius:50%; aspect-ratio:1; width:13%; max-width:42px; border:1px solid #0001; padding:0; margin:0 }
+[aria-pressed=true] { outline:2px solid #21473e; outline-offset:3px }
+.check { margin:22px 0; gap:9px; font-weight:400 }
+.check input { margin:0; width:16px; height:16px }
+#svg { background:transparent; color:inherit }
+small { display:block; color:#66766d; text-align:center; margin-top:14px }
+article { background:radial-gradient(#ccd1c9 .8px,transparent 1px) 0 0/18px 18px,#e9ece6; display:grid; place-items:center; padding:42px 0 }
+#paper { width:min(84%,max(415px,calc(75dvh - 120px))); aspect-ratio:3/4; background:#f5ede4; box-shadow:0 16px 34px #23362826,0 2px 6px #23362824 }
+#paper svg { display:block; width:100%; height:100% }
+@media(max-width:740px){
+ header { height:56px; font-size:24px }
+ main { display:flex; flex-direction:column-reverse }
+ article { padding:22px 0 }
+ #paper { width:min(75%,36dvh) }
+ section { width:100%; padding:24px 6% }
+ h1 { font-size:30px; margin-bottom:18px }
+}

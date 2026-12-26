@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cityprint · Map poster studio</title>
+<link rel="stylesheet" href="style.css">
+<header>
+  <svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 7l9-4 10 4 9-4v22l-9 4-10-4-9 4zM11 3v22M21 7v22M2 21l9-10 10 8 9-9"/></svg>
+  Cityprint
+  <button id="reset">↺ &nbsp; Reset</button>
+</header>
+<main>
+<section>
+  <h1>Map studio</h1>
+  <form id="search">
+    <label for="city">Location</label>
+    <div class="row"><input id="city" value="Vadodara, India" required maxlength="100" placeholder="City, country">
+    <button aria-label="Find city" title="Find city"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="8" r="6"/><path d="M13 13l6 6"/></svg></button></div>
+  </form>
+  <div id="status" role="status">Loading map…</div>
+  <label for="area">Map height <output id="distance"></output></label>
+  <input type="range" id="area" min="25" max="216" value="216">
+  <fieldset><legend>Color palette <output id="palette"></output></legend>
+  <div id="swatches"></div></fieldset>
+  <div class="row">
+   <label>Title<input id="title" maxlength="40" value="Vadodara"></label>
+   <label>Subtitle<input id="subtitle" maxlength="50" value="India"></label>
+  </div>
+  <label class="check"><input type="checkbox" id="coords" checked> Show coordinates</label>
+  <div class="row"><button id="png" disabled>↓ &nbsp; PNG</button><button id="svg" disabled>↓ &nbsp; SVG</button></div>
+  <small>3600 × 4800 px &nbsp; / &nbsp; Scalable vector</small>
+</section>
+<article><div id="paper"></div></article>
+</main>
+<script type="module" src="app.js"></script>
+</html>
