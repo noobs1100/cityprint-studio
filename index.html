@@ -1,9 +1,30 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" prefix="og: https://ogp.me/ns#">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Cityprint · Map poster studio</title>
+<title>Cityprint — Custom Map Poster Creator</title>
+<meta name="description" content="Turn a favorite city into a map poster. Choose a color palette, aspect ratio and labels, then download a high-resolution PNG or scalable SVG.">
+<link rel="canonical" href="https://cityprint-studio.pages.dev/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Cityprint">
+<meta property="og:url" content="https://cityprint-studio.pages.dev/">
+<meta property="og:title" content="Cityprint — Custom Map Poster Creator">
+<meta property="og:description" content="Turn a favorite city into a map poster. Choose a color palette, aspect ratio and labels, then download a high-resolution PNG or scalable SVG.">
+<meta property="og:image" content="https://cityprint-studio.pages.dev/cityprint-social.jpg">
+<meta property="og:image:secure_url" content="https://cityprint-studio.pages.dev/cityprint-social.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Cityprint — Your city, in print. Two Vadodara street maps in terracotta and midnight blue on a deep green background.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Cityprint — Custom Map Poster Creator">
+<meta name="twitter:description" content="Turn a favorite city into a map poster. Choose a color palette, aspect ratio and labels, then download a high-resolution PNG or scalable SVG.">
+<meta name="twitter:image" content="https://cityprint-studio.pages.dev/cityprint-social.jpg">
+<meta name="twitter:image:alt" content="Cityprint — Your city, in print. Two Vadodara street maps in terracotta and midnight blue on a deep green background.">
 <link rel="stylesheet" href="style.css">
+</head>
+<body>
 <header>
   <svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 7l9-4 10 4 9-4v22l-9 4-10-4-9 4zM11 3v22M21 7v22M2 21l9-10 10 8 9-9"/></svg>
   Cityprint
@@ -25,7 +46,7 @@
   </form>
 
   <label for="area">Map height <output id="distance"></output></label>
-  <input type="range" id="area" min="25" max="216" value="216">
+  <input type="range" id="area" min="25" max="288" value="216">
   </div>
   <div class="panel" id="stylePanel">
   <label class="ratio">Aspect ratio
@@ -52,4 +73,6 @@
 <article><div class="stage"><div id="paper"></div></div></article>
 </main>
 <script type="module" src="app.js"></script>
+</html>
+</body>
 </html>

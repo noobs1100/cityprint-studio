@@ -55,10 +55,10 @@ function resizePoster() {
   const unit = 4800/Math.max(w,h)
   $('paper').style.setProperty('--ratio',ratio)
   $('dimensions').textContent = w*unit+' × '+h*unit+' px'
-  // Keep the same relative zoom inside the available 16.2 × 21.6 km map.
+  // Keep the same relative zoom inside the available 21.6 × 28.8 km map.
   const area = $('area')
   const fraction = (area.value-area.min)/(area.max-area.min)
-  area.max = Math.min(216,Math.floor(162/ratio))
+  area.max = Math.min(288,Math.floor(216/ratio))
   area.value = Number(area.min)+fraction*(area.max-area.min)
   const svg = $('paper').firstElementChild
   if (!svg) return
@@ -112,8 +112,8 @@ async function findCity(query) {
 }
 
 async function streets({lat,lon}) {
-  const x = .074/Math.cos(lat*Math.PI/180)
-  const bounds = [lat-.098,lon-x,lat+.098,lon+x].map(v=>v.toFixed(5))
+  const x = .099/Math.cos(lat*Math.PI/180)
+  const bounds = [lat-.132,lon-x,lat+.132,lon+x].map(v=>v.toFixed(5))
   const query = '[out:json][timeout:45][bbox:'+bounds+'];(way[highway];way[natural=water];way[waterway~"^(river|riverbank)$"];way[leisure=park];way[landuse=grass];);out geom;'
   for (const host of ['maps.mail.ru/osm/tools/overpass','overpass.kumi.systems']) {
     try {
@@ -216,7 +216,8 @@ $('reset').onclick = ()=>{
   theme = themes[0]
   showPanel(tabs[0])
   $('ratio').value = '3:4'
-  $('area').value = $('area').max
+  $('area').max = 288
+  $('area').value = 216
   $('coords').checked = true
   load('Vadodara')
 }
