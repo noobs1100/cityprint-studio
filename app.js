@@ -72,7 +72,16 @@ function labels() {
 }
 
 async function findCity(query) {
-  const result = await json('https://photon.komoot.io/api/?limit=5&lang=en&q='+encodeURIComponent(query),15000)
+  let result
+  try {
+    result = await json('https://photon.komoot.io/api/?limit=5&lang=en&q='+encodeURIComponent(query),8000)
+  } catch {
+    const [city,country] = query.split(',').map(s=>s.trim())
+    const data = await json('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(city)+'&count=10&language=en',12000)
+    const match = data.results?.find(r=>!country || [r.country,r.country_code,r.admin1].some(v=>v?.toLowerCase()===country.toLowerCase()))
+    if (!match) return null
+    return {name:match.name,country:match.country||'',lat:match.latitude,lon:match.longitude}
+  }
   const item = result.features.find(f=>f.properties.osm_value==='city') || result.features[0]
   if (!item) return null
   const [lon,lat] = item.geometry.coordinates

@@ -36,3 +36,4 @@ article { background:radial-gradient(#ccd1c9 .8px,transparent 1px) 0 0/18px 18px
  section { width:100%; padding:24px 6% }
  h1 { font-size:30px; margin-bottom:18px }
 }
+small a { color:inherit }
