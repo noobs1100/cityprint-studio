@@ -9,7 +9,7 @@ Turn a city into a map poster in the browser. Choose a style, adjust the map and
 ## Features
 
 - 78 themes in a searchable gallery, filtered by collection or by light and dark
-- Map heights up to 40 km, with nine aspect ratios plus print and screen sizes
+- Map heights up to 70 km with every street kept at every zoom, with nine aspect ratios plus print and screen sizes
 - Landmark pins, circle and city-limit frames, building footprints, hillshade and overlay cities
 - PNG and SVG downloads, batch ZIP export, share links and a design library saved in your browser
 - Dark mode, high-contrast support and phone layouts

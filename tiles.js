@@ -1,4 +1,5 @@
 import { VectorTile, Pbf } from './vendor.js'
+import { trace } from './geometry.mjs'
 
 const rad = Math.PI / 180
 let template
@@ -6,18 +7,20 @@ async function cached(url) {
   const cache = await window.caches?.open('cityprint-tiles-v1').catch(() => null)
   const hit = await cache?.match(url)
   if (hit) return hit
-  const response = await fetch(url, { signal: AbortSignal.timeout(20000) })
-  if (!response.ok) throw Error('Tile unavailable')
-  if (cache) {
-    cache
-      .put(url, response.clone())
-      .then(async () => {
-        const keys = await cache.keys()
-        if (keys.length > 400) await Promise.all(keys.slice(0, 40).map((k) => cache.delete(k)))
-      })
-      .catch(() => {})
+  let response
+  // A wide map needs hundreds of tiles, so one dropped request must not lose it.
+  for (let tries = 0; !response?.ok; tries++) {
+    if (tries === 5) throw Error('Tile unavailable')
+    response = await fetch(url, { signal: AbortSignal.timeout(20000) }).catch(() => null)
+    if (!response?.ok) await new Promise((r) => setTimeout(r, 400 * 2 ** tries))
   }
+  cache?.put(url, response.clone()).catch(() => {})
   return response
+}
+async function prune() {
+  const cache = await window.caches?.open('cityprint-tiles-v1')
+  const keys = (await cache?.keys()) || []
+  await Promise.all(keys.slice(0, Math.max(0, keys.length - 1500)).map((k) => cache.delete(k)))
 }
 function tileLayer(name, c) {
   if (name === 'building') return 'buildings'
@@ -35,7 +38,8 @@ function tileLayer(name, c) {
     if (['rail', 'transit'].includes(c)) return 'rail'
     if (['motorway', 'trunk'].includes(c)) return 'motorway'
     if (['primary', 'secondary', 'tertiary'].includes(c)) return c
-    if (['minor', 'service', 'path', 'track', 'unclassified', 'residential'].includes(c))
+    if (
+      ['minor', 'service', 'path', 'track', 'unclassified', 'residential', 'busway', 'raceway'].includes(c))
       return 'residential'
   }
 }
@@ -58,15 +62,12 @@ function shade(img) {
 }
 export async function tiles(place, height, ratio, mode, progress, center = [405, 540]) {
   const cos = Math.cos(place.lat * rad)
-  let z =
-    mode === 'terrain'
-      ? 10
-      : mode === 'buildings'
-        ? 14
-        : Math.min(
-            14,
-            Math.max(9, Math.floor(Math.log2((40075 * cos * 5) / (height * Math.max(1, ratio))))),
-          )
+  // Tiles drop side streets below zoom 13. Zoom 14 adds minor footpaths and driveways,
+  // so use it while the download stays reasonable, and never go lower than 13
+  // unless a polar map would need thousands of tiles.
+  const count = (z) => (((height * 2 ** z) / (40075 * cos) + 1) ** 2) * ratio
+  const z =
+    mode === 'terrain' ? 10 : mode === 'buildings' || count(14) <= 64 ? 14 : count(13) <= 3000 ? 13 : 12
   const n = 2 ** z
   const size = (40075 * cos * 50) / n
   const x = ((place.lon + 180) / 360) * n + (center[0] - 405) / size
@@ -76,7 +77,7 @@ export async function tiles(place, height, ratio, mode, progress, center = [405,
   const queue = []
   for (let i = Math.floor(x - dx); i <= x + dx; i++)
     for (let j = Math.floor(y - dy); j <= y + dy; j++) queue.push([i, j])
-  if (queue.length > 64) throw Error('Zoom in for this layer. Try a map height below 6 km.')
+  if (mode !== 'map' && queue.length > 64) throw Error('Zoom in for this layer. Try a map height below 6 km.')
   if (mode !== 'terrain' && !template) {
     const r = await fetch('https://tiles.openfreemap.org/planet', { signal: AbortSignal.timeout(10000) })
     template = (await r.json()).tiles[0]
@@ -119,16 +120,7 @@ export async function tiles(place, height, ratio, mode, progress, center = [405,
             if (!key) continue
             const scale = size / f.extent
             for (const line of f.loadGeometry()) {
-              const d =
-                'M' +
-                line
-                  .map(
-                    (p) =>
-                      Math.round((left + p.x * scale) * 10) / 10 +
-                      ',' +
-                      Math.round((top + p.y * scale) * 10) / 10,
-                  )
-                  .join(' ')
+              const d = trace(line.map((p) => [(left + p.x * scale) * 10, (top + p.y * scale) * 10]))
               ;(result[key] ??= []).push(d)
             }
           }
@@ -137,7 +129,8 @@ export async function tiles(place, height, ratio, mode, progress, center = [405,
       progress(++done, total)
     }
   }
-  await Promise.all(Array.from({ length: 4 }, worker))
+  await Promise.all(Array.from({ length: 12 }, worker))
+  prune().catch(() => {})
   for (const key in result) if (key !== 'terrain') result[key] = result[key].join('')
   return result
 }

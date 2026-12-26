@@ -276,7 +276,7 @@ async function mapFor(p, state, progress) {
   }
   if (key === 'detail') map.bundled = true
   else if (!local) map.loadedHeight = height
-  if (cache.size >= 5) cache.delete(cache.keys().next().value)
+  if (cache.size >= 3) cache.delete(cache.keys().next().value)
   cache.set(key, map)
   return map
 }
@@ -1440,15 +1440,21 @@ function showDistance() {
   slider.setAttribute('aria-valuetext', distance)
   updateTrack(slider)
 }
+// A whole region holds hundreds of thousands of streets, too many to repaint
+// on every frame. They step aside while the map moves; draw() brings them back.
+const heavy = () => data?.residential?.length > 3e6
 function quick() {
   const { scale } = frame(s)
   showDistance()
+  if (heavy())
+    for (const el of paper.querySelectorAll('#residential, [data-edge="residential"]'))
+      el.setAttribute('display', 'none')
   $('roads')?.setAttribute(
     'transform',
     'translate(405 540) scale(' + scale + ') translate(' + -s.cx + ' ' + -s.cy + ')',
   )
 }
-let drag, pinch
+let drag, pinch, typing
 const touches = new Map()
 const span = () => {
   const [a, b] = touches.values()
@@ -1562,7 +1568,9 @@ for (const k of fields) {
   if (k === 'title' || k === 'subtitle')
     el.oninput = () => {
       update()
-      draw()
+      clearTimeout(typing)
+      if (heavy()) typing = setTimeout(draw, 300)
+      else draw()
     }
   el.onchange = () => {
     update()

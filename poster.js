@@ -95,6 +95,9 @@ export function render(data, place, s, t) {
     )
     .join('')
 
+  // Below 1:1 fine lines shrink slower than the map, so side streets stay visible.
+  // The thick PrettyMaps roads shrink faster, so neighbouring streets stay apart.
+  const thin = Math.min(1, scale)
   const roadsOnly = t.group === 'City Roads'
   const paths = s.order
     .map((k) => {
@@ -112,11 +115,13 @@ export function render(data, place, s, t) {
             : c[colorKey(k)]
       const thickness =
         (classic && line && k !== 'river'
-          ? (line * 3.8) / scale
-          : (roadsOnly ? 0.7 : line) / Math.max(1, scale ** 0.6)) *
+          ? (line * 3.8 * thin ** 1.4) / scale
+          : (roadsOnly ? 0.7 : line) / (scale > 1 ? scale ** 0.6 : thin ** 0.5)) *
         s.weight *
         (s.sizes[k] || 1)
-      const fill = plot ? 'none' : dots.includes(k) && s.hatch ? 'url(#dots-' + k + ')' : color
+      // Areas are cut at tile edges. Filling over the outline hides those cuts.
+      const cover = (plot || art) && !line && k !== 'buildings'
+      const fill = plot ? (cover ? c.bg : 'none') : dots.includes(k) && s.hatch ? 'url(#dots-' + k + ')' : color
       if (k === 'buildings' && s.mosaic && !plot) {
         const sets = s.fills.map(() => [])
         d.split('M')
@@ -145,7 +150,9 @@ export function render(data, place, s, t) {
       }
       const edge =
         art && line && k !== 'river' && !plot && !classic
-          ? '<path d="' +
+          ? '<path data-edge="' +
+            k +
+            '" d="' +
             d +
             '" fill="none" stroke="' +
             c.text +
@@ -166,8 +173,9 @@ export function render(data, place, s, t) {
         '" stroke="' +
         (line ? color : plot || art ? c.text : 'none') +
         '" stroke-width="' +
-        (line ? thickness : 1.45 / scale) +
+        (line ? thickness : (cover ? 2.9 * thin : 1.45) / scale) +
         '" ' +
+        (cover ? 'paint-order="stroke" ' : '') +
         (k === 'rail' ? 'stroke-dasharray="2 2"' : '') +
         '/>'
       )
@@ -176,7 +184,7 @@ export function render(data, place, s, t) {
   const extra = (data.overlays || [])
     .map(
       (d) =>
-        '<path fill="none" stroke="' + s.pinColor + '" stroke-width=".65" opacity=".65" d="' + d + '"/>',
+        '<path fill="none" stroke="' + s.pinColor + '" stroke-width="' + 0.65 / thin ** 0.5 + '" opacity=".65" d="' + d + '"/>',
     )
     .join('')
   const terrain = (data.terrain || [])
