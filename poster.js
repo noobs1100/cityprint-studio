@@ -195,9 +195,27 @@ export function render(data, place, s, t) {
         '"/>',
     )
     .join('')
+  const radius = Math.min(width * 0.46, 398)
+  // PrettyMaps roads are thick and dark, so their labels need a denser fade.
+  // Its circular map sits clear of the labels and gets a soft rim instead.
+  const round = art && s.shape === 'Circle'
+  // An unlabelled PrettyMaps poster stays edge to edge until text is added.
+  const faded = s.fade && (!art || round || s.title || s.subtitle || s.coords)
+  const stops = round
+    ? [[0.8, 0], [0.92, 0.55], [0.99, 1]]
+    : art
+      ? [[0, 1], [0.05, 0.8], [0.2, 0], [0.64, 0], [0.74, 0.55], [0.81, 0.93], [0.88, 0.98], [1, 1]]
+      : [[0, 1], [0.22, 0], [0.68, 0], [0.88, 0.94], [1, 1]]
+  const kind = round ? 'radialGradient' : 'linearGradient'
+  const fade =
+    '<' + kind + ' id="fade"' + (round ? '' : ' x2="0" y2="100%"') + '>' +
+    stops
+      .map(([at, alpha]) => `<stop offset="${at}" stop-color="${c.bg}" stop-opacity="${alpha}"/>`)
+      .join('') +
+    '</' + kind + '>'
   const mask =
     s.shape === 'Circle'
-      ? '<circle cx="405" cy="450" r="' + Math.min(width * 0.46, 398) + '"/>'
+      ? '<circle cx="405" cy="450" r="' + radius + '"/>'
       : s.shape === 'City limits' && data.boundary
         ? '<path fill-rule="evenodd" clip-rule="evenodd" d="' +
           data.boundary +
@@ -249,12 +267,18 @@ export function render(data, place, s, t) {
     (terrain ? ' · Terrain Tiles' : '')
   const svg = new DOMParser().parseFromString(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${x} 0 ${width} 1080" role="img" aria-label="Map poster">
- <defs><linearGradient id="fade" x2="0" y2="100%"><stop stop-color="${c.bg}"/><stop offset=".22" stop-color="${c.bg}" stop-opacity="0"/><stop offset=".68" stop-color="${c.bg}" stop-opacity="0"/><stop offset=".88" stop-color="${c.bg}" stop-opacity=".94"/><stop offset="1" stop-color="${c.bg}"/></linearGradient>
+ <defs>${fade}
  ${patterns}
  <clipPath id="clip">${mask}</clipPath></defs>
  <rect id="background" x="${x}" width="${width}" height="1080" fill="${c.bg}"/>
  <g ${mask ? 'clip-path="url(#clip)"' : ''}><g id="roads" transform="translate(405 540) scale(${scale}) translate(${-cx} ${-cy})" stroke-linejoin="round" stroke-linecap="round">${paths}${extra}${terrain}</g></g>
- ${s.fade ? '<rect x="' + x + '" width="' + width + '" height="1080" fill="url(#fade)"/>' : ''}
+ ${
+   !faded
+     ? ''
+     : round
+       ? '<circle cx="405" cy="450" r="' + (radius + 1) + '" fill="url(#fade)"/>'
+       : '<rect x="' + x + '" width="' + width + '" height="1080" fill="url(#fade)"/>'
+ }
  <g id="markers">${pins}</g>
  <g text-anchor="middle" font-family="${s.font}" fill="${c.text}"><g id="caption" transform="translate(${s.tx} ${s.ty})">
  <text id="heading" x="405" y="${titleY}" font-size="${s.ts}" font-weight="bold" letter-spacing="13">${esc(s.title.toUpperCase())}</text>

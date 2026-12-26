@@ -217,7 +217,14 @@
         </div>
         <div class="panel" id="extras">
           <div class="row">
-            <button id="pinsBtn">Landmarks</button><button id="detailsBtn">Map detail</button>
+            <button id="pinsBtn" class="alt tool">
+              <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></svg>
+              <span>Landmarks <small id="pinsInfo"></small></span>
+            </button>
+            <button id="detailsBtn" class="alt tool">
+              <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5zM3 12.5l9 5 9-5M3 16.5l9 5 9-5" /></svg>
+              <span>Map detail <small id="detailsInfo"></small></span>
+            </button>
           </div>
           <div class="row">
             <button id="batchBtn" class="alt">Batch ZIP</button
@@ -289,7 +296,7 @@
         <div class="stage"><div id="paper"></div></div>
       </article>
     </main>
-    <dialog id="modal">
+    <dialog id="modal" aria-labelledby="modalTitle">
       <div class="bar">
         <h2 id="modalTitle"></h2>
         <button id="close" aria-label="Close">×</button>

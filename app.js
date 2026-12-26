@@ -1,4 +1,4 @@
-import { render, frame, printSize, colors, colorKey, layers, position, point } from './poster.js'
+import { render, frame, printSize, colors, colorKey, layers, widths, position, point } from './poster.js'
 import { save, archive, vector, raster } from './output.js'
 import { tiles } from './tiles.js'
 import { project } from './geometry.mjs'
@@ -73,10 +73,14 @@ const json = async (url, timeout = 30000) => {
   return r.json()
 }
 function modal(title, html = '') {
+  $('modal').className = ''
+  if (picking) status('')
+  picking = false
   $('modalTitle').textContent = title
   $('body').innerHTML = html
   $('notice').textContent = ''
-  if (!$('modal').open) $('modal').showModal()
+  if ($('modal').open) $('close').focus()
+  else $('modal').showModal()
   $('modal').scrollTop = 0
 }
 const close = () => $('modal').close()
@@ -199,6 +203,7 @@ function draw() {
   $('format').title = $('format').selectedOptions[0].textContent
   paper.style.setProperty('--ratio', w / h)
   paper.replaceChildren(render(data, place, s, t))
+  toolInfo()
   for (const b of $('swatches').children) b.setAttribute('aria-pressed', +b.dataset.id === s.theme)
 }
 function toggleBusy(value) {
@@ -217,7 +222,13 @@ async function task(fn) {
     status(e.message || 'Please try again.')
   } finally {
     toggleBusy(false)
+    toolInfo()
   }
+}
+// The sidebar is inert while busy, so a closing dialog cannot return focus itself.
+function refocus(id) {
+  const at = document.activeElement
+  if (!$('modal').open && (at === document.body || $('modal').contains(at))) $(id).focus()
 }
 function counts() {
   const count = (keys) => keys.reduce((n, k) => n + (data[k]?.split('M').length - 1 || 0), 0)
@@ -384,11 +395,12 @@ async function search(q) {
     }))
     .filter(validPlace)
 }
-$('city').oninput = () => {
+const suggest = (e) => {
   $('suggestions').replaceChildren(
-    ...candidates($('city').value).map((p) => new Option(label(p), label(p))),
+    ...candidates(e.target.value).map((p) => new Option(label(p), label(p))),
   )
 }
+$('city').oninput = suggest
 $('search').onsubmit = (e) => {
   e.preventDefault()
   task(async () => {
@@ -434,46 +446,93 @@ $('browse').onclick = () => {
   $('order').onchange = list
   list()
 }
-function thumbnail(theme, canvas) {
+function artStyle(t) {
+  return {
+    mosaic: ['Macao', 'Barcelona', 'Default', 'Heerhugowaard'].includes(t.name),
+    fills: t.name === 'Macao' ? ['#ffc857', '#e9724c', '#c5283d'] : ['#433633', '#ff5e5b'],
+    hatch: !t.name.includes('Plotter') && t.name !== 'Minimal',
+    shape: t.name === 'Macao' ? 'Circle' : 'Rectangle',
+    hidden:
+      t.name === 'Minimal' ? ['water', 'ocean', 'river', 'forest', 'parks', 'beach'] : [],
+    area:
+      { Macao: 22, Minimal: 8, Default: 20, Barcelona: 12, 'Barcelona Plotter': 12, Heerhugowaard: 18 }[
+        t.name
+      ] || Math.min(s.area, 36),
+  }
+}
+function thumbnail(theme, canvas, detail) {
   const ctx = canvas.getContext('2d'),
-    c = colors(theme)
-  canvas.width = 240
-  canvas.height = 320
+    c = colors(theme),
+    art = detail && artStyle(theme),
+    map = detail || data,
+    paths = detail ? detailThumbs : thumbs,
+    plot = theme.name.includes('Plotter'),
+    dark = ['Default', 'Barcelona', 'Heerhugowaard'].includes(theme.name)
+  canvas.width = 360
+  canvas.height = 480
+  ctx.scale(1.5, 1.5)
   ctx.fillStyle = c.bg
   ctx.fillRect(0, 0, 240, 320)
   ctx.save()
-  ctx.translate(120, 155)
-  ctx.scale(0.44, 0.44)
-  ctx.translate(-s.cx, -s.cy)
+  if (art?.shape === 'Circle') {
+    ctx.beginPath()
+    ctx.arc(120, 133, 110, 0, 7)
+    ctx.clip()
+  }
+  const zoom = art ? 64 / art.area : Math.max(0.44, 64 / s.area)
+  ctx.translate(120, art ? 160 : 155)
+  ctx.scale(zoom, zoom)
+  // The bundled buildings cover the city centre only.
+  ctx.translate(...(map.bundled ? [-405, -540] : [-s.cx, -s.cy]))
+  ctx.lineCap = ctx.lineJoin = 'round'
   for (const k of layers) {
     if (
-      !data[k] ||
+      !map[k] ||
+      (detail === null && k === 'buildings') ||
+      art?.hidden.includes(k) ||
       (theme.group === 'City Roads' &&
         !['motorway', 'primary', 'secondary', 'tertiary', 'residential'].includes(k))
     )
       continue
-    const path = (thumbs[k] ??= new Path2D(data[k]))
+    const path = (paths[k] ??= new Path2D(map[k]))
     ctx.fillStyle = ctx.strokeStyle = c[colorKey(k)]
-    if (['parks', 'water', 'buildings', 'ocean', 'parking', 'forest', 'beach'].includes(k))
-      ctx.fill(path)
-    else {
-      ctx.lineWidth = k === 'residential' ? 1 : 2
+    if (['parks', 'water', 'buildings', 'ocean', 'parking', 'forest', 'beach'].includes(k)) {
+      if (art && k === 'buildings' && art.mosaic) {
+        const sets = art.fills.map(() => '')
+        map[k]
+          .split('M')
+          .slice(1)
+          .forEach((d, i) => (sets[i % sets.length] += 'M' + d))
+        sets.forEach((d, i) => {
+          ctx.fillStyle = i ? art.fills[i] : c.buildings
+          ctx.fill(new Path2D(d))
+        })
+      } else if (!plot) ctx.fill(path)
+      if (art) {
+        ctx.strokeStyle = c.text
+        ctx.lineWidth = 0.4 / zoom
+        ctx.stroke(path)
+      }
+    } else {
+      if (dark && k !== 'river' && k !== 'rail') ctx.strokeStyle = '#2f3737'
+      ctx.lineWidth = art ? (widths[k] * 1.4) / zoom : ((k === 'residential' ? 1 : 2) * 0.44) / zoom
       ctx.stroke(path)
     }
   }
   ctx.restore()
   const fade = ctx.createLinearGradient(0, 202, 0, 294)
   fade.addColorStop(0, c.bg + '00')
-  fade.addColorStop(1, c.bg)
+  fade.addColorStop(art ? 0.55 : 1, c.bg)
   ctx.fillStyle = fade
   ctx.fillRect(0, 202, 240, 118)
   ctx.fillStyle = c.text
   ctx.textAlign = 'center'
-  ctx.font = 'bold 17px sans-serif'
+  ctx.font = 'bold 20px sans-serif'
   ctx.fillText(s.title.toUpperCase(), 120, 283, 215)
-  ctx.font = '11px sans-serif'
+  ctx.font = '12px sans-serif'
   ctx.fillText(s.subtitle, 120, 302, 215)
 }
+let detailThumbs = {}
 let thumbs = {}
 function chooseTheme(index) {
   close()
@@ -486,78 +545,153 @@ function chooseTheme(index) {
   s.hidden = []
   s.mosaic = false
   s.hatch = false
+  s.fade = true
   s.shape = 'Rectangle'
   s.weight = 1
   if (t.group === 'PrettyMaps') {
-    s.mosaic = ['Macao', 'Barcelona', 'Default', 'Heerhugowaard'].includes(t.name)
-    s.fills = t.name === 'Macao' ? ['#ffc857', '#e9724c', '#c5283d'] : ['#433633', '#ff5e5b']
-    s.hatch = !t.name.includes('Plotter') && t.name !== 'Minimal'
-    if (t.name === 'Macao') s.shape = 'Circle'
-    if (t.name === 'Minimal') s.hidden = ['water', 'ocean', 'river', 'forest', 'parks', 'beach']
-    s.area =
-      { Macao: 22, Minimal: 8, Default: 20, Barcelona: 12, 'Barcelona Plotter': 12, Heerhugowaard: 18 }[
-        t.name
-      ] || Math.min(s.area, 36)
+    Object.assign(s, artStyle(t))
     s.detail = true
-    s.fade = false
   } else {
     s.detail = false
-    s.fade = true
     delete data.buildings
   }
   sync()
   draw()
-  if (s.detail) task(() => refresh(true))
+  if (s.detail) task(() => refresh(true)).then(() => refocus('compare'))
 }
 function gallery() {
   modal(
-    'Preset gallery · ' + themes.length,
-    '<input type="search" id="themeFilter" placeholder="Find a theme or collection"><select id="collection"><option>All collections</option></select><div id="gallery"></div><small>Preview maps © OpenStreetMap contributors. City Maps and PrettyMaps styles are Cityprint adaptations.</small>',
+    'Preset gallery',
+    `<div class="tools">
+      <div class="find">
+        <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
+        <input type="search" id="themeFilter" aria-label="Search themes" placeholder="Search themes">
+      </div>
+      <select id="tone" aria-label="Background"><option value="">Light &amp; dark</option><option>Light</option><option>Dark</option></select>
+      <span id="found" role="status"></span>
+      <div class="chips" id="collections" role="group" aria-label="Collection"></div>
+    </div>
+    <div id="gallery">
+      <div id="noThemes" hidden><p>No themes match these filters.</p></div>
+      <small>Preview maps © OpenStreetMap contributors. City Maps and PrettyMaps styles are Cityprint adaptations.</small>
+    </div>`,
   )
-  const groups = [...new Set(themes.map((t) => t.group))]
-  for (const g of groups) $('collection').add(new Option(g))
+  $('modal').className = 'gallery'
   thumbs = {}
-  function show() {
-    const root = $('gallery')
-    root.replaceChildren()
-    for (const name of groups) {
-      if ($('collection').selectedIndex && $('collection').value !== name) continue
-      const title = document.createElement('h3')
-      title.textContent = name
-      root.append(title)
-      const div = document.createElement('div')
-      div.className = 'cards'
-      root.append(div)
-      themes.forEach((t, i) => {
-        if (
-          t.group !== name ||
-          ![t.name, t.group, t.slug || '']
-            .join(' ')
-            .toLowerCase()
-            .includes($('themeFilter').value.toLowerCase())
-        )
-          return
-        const b = button(div, t.name, () => chooseTheme(i), 'tile')
-        b.setAttribute('aria-pressed', s.theme === i)
-        const canvas = document.createElement('canvas')
-        b.prepend(canvas)
-        const observer = new IntersectionObserver((entries) => {
-          if (entries[0].isIntersecting) {
-            observer.disconnect()
-            thumbnail(t, canvas)
-          }
-        })
-        observer.observe(canvas)
-      })
-      if (!div.childElementCount) {
-        title.remove()
-        div.remove()
-      }
-    }
+  detailThumbs = {}
+  const root = $('gallery'),
+    empty = $('noThemes'),
+    groups = [...new Set(themes.map((t) => t.group))],
+    tiles = []
+  let chosen = ''
+  let detail
+  const paint = async (t, canvas) => {
+    // Other presets turn buildings off, so leave them out of the preview.
+    if (t.group !== 'PrettyMaps') return thumbnail(t, canvas, null)
+    // Vadodara ships with buildings. Elsewhere, use whatever is already loaded.
+    detail ??=
+      label(place) === label(home)
+        ? json('vadodara-detail.json').then((d) => ({ ...d, bundled: true })).catch(() => data)
+        : Promise.resolve(data)
+    thumbnail(t, canvas, await detail)
   }
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const { isIntersecting, target } of entries)
+        if (isIntersecting) {
+          observer.unobserve(target)
+          paint(themes[target.dataset.theme], target)
+        }
+    },
+    { root, rootMargin: '200px' },
+  )
+  $('modal').addEventListener('close', () => observer.disconnect(), { once: true })
+  const sections = groups.map((name) => {
+    const el = document.createElement('section'),
+      title = document.createElement('h3'),
+      cards = document.createElement('div')
+    title.textContent = name
+    cards.className = 'cards'
+    el.append(title, cards)
+    empty.before(el)
+    themes.forEach((t, i) => {
+      if (t.group !== name) return
+      const b = button(cards, '', () => chooseTheme(i), 'tile'),
+        canvas = document.createElement('canvas'),
+        text = document.createElement('span')
+      text.textContent = t.name
+      b.append(canvas, text)
+      b.setAttribute('aria-pressed', s.theme === i)
+      canvas.dataset.theme = i
+      observer.observe(canvas)
+      const [red, green, blue] = t.bg.match(/\w\w/g).map((v) => parseInt(v, 16))
+      tiles.push([
+        b,
+        name,
+        [t.name, name, t.slug || ''].join(' ').toLowerCase(),
+        red * 0.3 + green * 0.59 + blue * 0.11 > 128 ? 'Light' : 'Dark',
+      ])
+    })
+    return el
+  })
+  function show() {
+    const query = $('themeFilter').value.trim().toLowerCase()
+    const tone = $('tone').value
+    let count = 0
+    for (const [b, name, words, shade] of tiles) {
+      b.hidden = (chosen && chosen !== name) || (tone && tone !== shade) || !words.includes(query)
+      if (!b.hidden) count++
+    }
+    for (const el of sections) el.hidden = !el.querySelector('.tile:not([hidden])')
+    empty.hidden = count > 0
+    $('found').textContent = count + (count === 1 ? ' theme' : ' themes')
+    root.scrollTop = 0
+  }
+  for (const name of ['', ...groups]) {
+    const count = name ? themes.filter((t) => t.group === name).length : themes.length
+    const chip = button($('collections'), name || 'All', () => {
+      chosen = name
+      for (const el of $('collections').children) el.setAttribute('aria-pressed', el === chip)
+      chip.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+      show()
+    }, 'chip')
+    chip.setAttribute('aria-pressed', !name)
+    chip.onfocus = () => chip.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    const n = document.createElement('span')
+    n.textContent = count
+    chip.append(' ', n)
+  }
+  button(empty, 'Show all themes', () => {
+    $('themeFilter').value = $('tone').value = ''
+    $('collections').firstChild.click()
+    $('themeFilter').focus()
+  })
   $('themeFilter').oninput = show
-  $('collection').onchange = show
+  $('tone').onchange = show
+  root.onkeydown = (e) => {
+    const list = tiles.map(([b]) => b).filter((b) => b.offsetParent),
+      at = list.indexOf(document.activeElement)
+    if (at < 0 || e.ctrlKey || e.metaKey || e.altKey) return
+    const from = list[at].getBoundingClientRect()
+    // Up and down keep to the same column, across collections.
+    const column = (rows) =>
+      rows.find((b) => Math.abs(b.getBoundingClientRect().left - from.left) < 2)
+    const next = {
+      ArrowRight: () => list[at + 1],
+      ArrowLeft: () => list[at - 1],
+      ArrowDown: () => column(list.slice(at + 1)),
+      ArrowUp: () => column(list.slice(0, at).reverse()),
+      Home: () => list[0],
+      End: () => list.at(-1),
+    }[e.key]
+    if (!next) return
+    e.preventDefault()
+    next()?.focus()
+  }
   show()
+  const current = root.querySelector(".tile[aria-pressed='true']")
+  if (current?.getBoundingClientRect().top > root.getBoundingClientRect().top + root.clientHeight / 2)
+    current.scrollIntoView({ block: 'center' })
 }
 $('compare').onclick = gallery
 function check(root, text, value, fn) {
@@ -746,10 +880,17 @@ async function boundary(target = place) {
   boundaries.set(key, result)
   return result
 }
-async function overlays(state) {
+async function overlays(state, missing) {
   const list = []
   for (const p of state.overlays) {
-    const map = await mapFor(p, state, progress)
+    let map
+    try {
+      map = await mapFor(p, state, progress)
+    } catch (e) {
+      if (!missing) throw e
+      missing(p)
+      continue
+    }
     list.push(
       ['motorway', 'primary', 'secondary', 'tertiary', 'residential'].map((k) => map[k] || '').join(''),
     )
@@ -760,7 +901,8 @@ async function enrich() {
   const f = frame(s),
     ratio = f.w / f.h
   status('Loading map detail…')
-  data.overlays = await overlays(s)
+  let warning = ''
+  data.overlays = await overlays(s, (p) => (warning = 'No streets found for ' + label(p) + ' here.'))
   if (s.shape === 'City limits' && !data.boundary) {
     const r = await boundary()
     data.boundary = r.path
@@ -778,16 +920,20 @@ async function enrich() {
     if (mode === 'buildings' && s.area > 100) {
       s.detail = false
       delete data.buildings
-      draw()
-      throw Error('Zoom to 10 km or closer to load individual buildings.')
+      warning ||= 'Zoom to 10 km or closer to load individual buildings.'
+      continue
     }
     const extra = await tiles(place, s.area / 10, ratio, mode, progress, [s.cx, s.cy])
-    if (!extra[mode]) throw Error('No ' + mode + ' available here. Try another location.')
+    if (!extra[mode]) {
+      warning ||= 'No ' + mode + ' available here. Try another location.'
+      continue
+    }
     Object.assign(data, extra)
     data.tiles = true
   }
   draw()
   counts()
+  if (warning) throw Error(warning)
   status('')
 }
 let extent
@@ -814,81 +960,159 @@ async function refresh(force = false) {
   draw()
   status('')
 }
+const icon = (path) => `<svg aria-hidden="true" class="icon" viewBox="0 0 24 24">${path}</svg>`
+const cross = icon('<path d="M6 6l12 12M18 6 6 18"/>')
+function iconButton(parent, text, fn) {
+  const el = button(parent, '', fn, 'alt square')
+  el.innerHTML = cross
+  el.title = text
+  el.setAttribute('aria-label', text)
+  return el
+}
+function toolInfo() {
+  $('pinsInfo').textContent = s.pins.length ? s.pins.length + ' of 5 pins' : 'Mark a place'
+  // Name only what is on the poster, not a layer that failed to load.
+  const drawn = data?.overlays?.length
+  const on = [
+    s.shape !== 'Rectangle' && s.shape,
+    s.detail && data?.buildings && 'Buildings',
+    s.terrain && data?.terrain && 'Hillshade',
+    drawn && drawn + (drawn > 1 ? ' overlays' : ' overlay'),
+  ].filter(Boolean)
+  $('detailsInfo').textContent = on.length ? on.join(', ') : 'Frame and layers'
+}
 $('detailsBtn').onclick = () => {
+  // Buildings load only at 10 km or closer, unless the bundled ones are in use.
+  const tooWide = !s.detail && s.area > 100
+  const row = (id, name, text, off) =>
+    `<label class="switch"><span>${name}<small>${text}</small></span><input type="checkbox" role="switch" id="${id}"${off ? ' disabled' : ''}></label>`
   modal(
     'Map detail',
-    '<label>Frame<select id="shape"><option>Rectangle</option><option>Circle</option><option>City limits</option></select></label><p>City limits uses an OpenStreetMap administrative boundary. Larger regions may extend beyond the 70 km frame.</p>',
+    `<h3 id="frameTitle">Frame</h3>
+    <div class="choices" id="frames" role="group" aria-labelledby="frameTitle"></div>
+    <p id="frameHint"></p>
+    <div class="line"><span>Zoom and center to show the whole city</span></div>
+    <h3>Layers</h3>
+    ${row('layerDetail', 'Building footprints', tooWide ? 'Set map height to 10 km or less to use this. It is ' + (s.area / 10).toFixed(1) + ' km now.' : 'Looks best below 6 km.', tooWide)}
+    ${row('layerTerrain', 'Hillshade', 'Shaded relief for hills and valleys.')}
+    <h3>Overlay cities <small id="stackCount"></small></h3>
+    <p>Draw other cities’ streets over this map at the same scale, in the landmark color.</p>
+    <div id="stack"></div>
+    <form class="line" id="stackForm">
+      <input list="suggestions" id="overlayCity" aria-label="City to overlay" placeholder="City, country" required>
+      <button class="alt">Add</button>
+    </form>
+    <div class="foot"></div>`,
   )
-  $('shape').value = s.shape
-  button($('body'), 'Fit city to frame', () =>
-    task(async () => {
-      status('Finding the city extent…')
-      const r = await boundary()
-      s.area = r.area
-      s.cx = r.cx
-      s.cy = r.cy
-      data.boundary = r.path
-      data.region = r.region
-      close()
-      sync()
-      await refresh(true)
-      status(r.region)
-    }),
-  )
-  const settings = { detail: s.detail, terrain: s.terrain, overlays: [...s.overlays] }
-  const stack = group($('body'), 'Overlay city street networks')
-  stack.insertAdjacentHTML(
-    'beforeend',
-    '<p>Blend up to three more city centers at the same scale. The accent color comes from Landmarks.</p><input list="suggestions" id="overlayCity" placeholder="City, country">',
-  )
-  const stackList = document.createElement('div')
-  stack.append(stackList)
-  function stackRows() {
-    stackList.replaceChildren()
-    for (const p of settings.overlays)
-      button(stackList, 'Remove ' + label(p), () => {
-        settings.overlays.splice(settings.overlays.indexOf(p), 1)
-        stackRows()
-      })
+  $('modal').className = 'sheet'
+  const settings = {
+    detail: s.detail,
+    terrain: s.terrain,
+    overlays: [...s.overlays],
+    shape: s.shape,
   }
-  stackRows()
-  button(stack, 'Add city', () =>
+  const shapes = {
+    Rectangle: '<rect x="5" y="3" width="14" height="18" rx="1"/>',
+    Circle: '<circle cx="12" cy="12" r="9"/>',
+    'City limits': '<path d="m7 4 6 1 4-1 3 7-3 3 1 5-7 2-4-4-4-1 1-6z"/>',
+  }
+  for (const [name, path] of Object.entries(shapes)) {
+    const b = button($('frames'), '', () => pick(name), 'alt choice')
+    b.innerHTML = icon(path) + name
+    b.dataset.shape = name
+  }
+  function pick(name) {
+    settings.shape = name
+    for (const b of $('frames').children) b.setAttribute('aria-pressed', b.dataset.shape === name)
+    $('frameHint').textContent = {
+      Rectangle: 'The map fills the poster.',
+      Circle: 'The map sits in a circle above the title.',
+      'City limits':
+        'Cuts the map to the official city boundary and zooms to fit. Very large cities may not fit fully.',
+    }[name]
+  }
+  pick(s.shape)
+  function commit(fit) {
+    if (busy) return
+    // Add a city that was typed but not added yet, and let the user check it.
+    if (!$('stackForm').hidden && $('overlayCity').value.trim()) return $('stackForm').requestSubmit()
     task(async () => {
-      if (settings.overlays.length >= 3) throw Error('Three overlays already selected.')
-      const [p] = await search($('overlayCity').value.trim())
-      if (!p) throw Error('No city found')
-      settings.overlays.push(p)
-      stackRows()
-      $('overlayCity').value = ''
-    }),
-  )
-
-  for (const [id, name] of [
-    ['detail', 'Building footprints · best below 6 km'],
-    ['terrain', 'Hillshade · embeds relief in SVG'],
-  ])
-    check($('body'), name, s[id], (v) => (settings[id] = v))
-  button($('body'), 'Apply layers', () => {
-    const shape = $('shape').value
-    close()
-    task(async () => {
+      if (fit) status('Finding the city extent…')
+      const r =
+        fit &&
+        (await Promise.race([
+          boundary(),
+          new Promise((done) => $('modal').addEventListener('close', done, { once: true })),
+        ]))
+      // Closing the dialog during the lookup cancels it.
+      if (!$('modal').open || !foot.isConnected) return status('')
       Object.assign(s, settings)
-      s.shape = shape
-      if (shape === 'City limits') {
-        const r = await boundary()
-        data.boundary = r.path
-        data.region = r.region
+      if (r) {
         s.area = r.area
         s.cx = r.cx
         s.cy = r.cy
+        data.boundary = r.path
+        data.region = r.region
       }
+      close()
       sync()
       await refresh(true)
+      if (r) status(r.region)
+    }).then(() => refocus('detailsBtn'))
+  }
+  button(document.querySelector('.sheet .line'), 'Fit city', () => commit(true))
+  function stackRows() {
+    $('stack').replaceChildren()
+    for (const p of settings.overlays) {
+      const el = document.createElement('div')
+      el.className = 'line item'
+      el.append(label(p))
+      iconButton(el, 'Remove ' + label(p), () => {
+        settings.overlays.splice(settings.overlays.indexOf(p), 1)
+        stackRows()
+        $('overlayCity').focus()
+      })
+      $('stack').append(el)
+    }
+    $('stackCount').textContent = settings.overlays.length + ' of 3'
+    $('stackForm').hidden = settings.overlays.length >= 3
+  }
+  stackRows()
+  $('overlayCity').oninput = suggest
+  $('stackForm').onsubmit = (e) => {
+    e.preventDefault()
+    task(async () => {
+      status('Finding the city…')
+      const [p] = await search($('overlayCity').value.trim())
+      if (!p) throw Error('No city found. Try adding the country.')
+      if (!foot.isConnected || !$('modal').open) return status('')
+      if (settings.overlays.some((o) => label(o) === label(p))) throw Error('Already added.')
+      settings.overlays.push(p)
+      $('overlayCity').value = ''
+      stackRows()
+      status('')
+      if ($('stackForm').hidden) $('stack').lastChild.querySelector('button').focus()
+      else $('overlayCity').scrollIntoView({ block: 'nearest' })
     })
-  })
+  }
+  for (const [id, key] of [
+    ['layerDetail', 'detail'],
+    ['layerTerrain', 'terrain'],
+  ]) {
+    $(id).checked = s[key]
+    $(id).onchange = () => (settings[key] = $(id).checked)
+  }
+  const foot = document.querySelector('.sheet .foot')
+  button(foot, 'Cancel', close)
+  // Refit only when the frame changes, so a manual zoom or position survives.
+  const apply = () => commit(settings.shape === 'City limits' && s.shape !== 'City limits')
+  button(foot, 'Apply', apply, '')
 }
 function parsePin(value) {
-  let v = decodeURIComponent(value)
+  let v = value
+  try {
+    v = decodeURIComponent(value)
+  } catch {}
   const pair =
     v.match(/!3d(-?[\d.]+)!4d(-?[\d.]+)/) ||
     v.match(/(?:@|[?&](?:q|query|ll|destination)=|^)(-?[\d.]+)\s*,\s*(-?[\d.]+)/) ||
@@ -901,54 +1125,97 @@ function parsePin(value) {
   return { lat, lon }
 }
 $('pinsBtn').onclick = () => {
+  const full = s.pins.length >= 5
   modal(
-    'Landmarks · ' + s.pins.length + ' / 5',
-    '<p>Add up to five pins. Use a full map URL containing coordinates, or pick a point on the poster.</p>',
+    'Landmarks',
+    `<h3>Your pins <small>${s.pins.length} of 5</small></h3>
+    <div id="pinList"></div>
+    <label class="switch"><span>Pin color<small>Also used for overlay cities.</small></span></label>
+    ${
+      full
+        ? '<p>All five pins are in use. Remove one to add another.</p>'
+        : `<h3>Add a pin</h3>
+    <form id="pinForm">
+      <label>Name<input id="pinName" placeholder="Home, first date, favorite café" maxlength="35"></label>
+      <div class="pick"></div>
+      <label for="pinURL">Or enter a location</label>
+      <div class="line">
+        <input id="pinURL" placeholder="22.3072, 73.1812 or map link" aria-describedby="pinHelp" required>
+        <button class="alt">Add</button>
+      </div>
+      <small id="pinHelp">Paste coordinates, or a full Google Maps or OpenStreetMap link.</small>
+    </form>`
+    }`,
   )
-  for (const p of s.pins) {
-    const row = document.createElement('div')
-    row.className = 'row'
-    $('body').append(row)
+  $('modal').className = 'sheet'
+  const list = $('pinList')
+  if (!s.pins.length) list.innerHTML = '<p>No pins yet. Mark a home, a venue or a favorite spot.</p>'
+  s.pins.forEach((p, i) => {
+    const el = document.createElement('div')
+    el.className = 'line item'
+    el.innerHTML = icon('<path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21z"/>')
+    el.firstChild.style.color = s.pinColor
     const input = document.createElement('input')
     input.maxLength = 35
     input.value = p.label
+    input.placeholder = 'Unnamed pin'
+    input.setAttribute('aria-label', 'Name of pin ' + (i + 1))
     input.onchange = () => {
       p.label = input.value
       draw()
     }
-    row.append(input)
-    button(row, 'Remove', () => {
+    el.append(input)
+    iconButton(el, 'Remove ' + (p.label || 'pin ' + (i + 1)), () => {
       s.pins.splice(s.pins.indexOf(p), 1)
       draw()
-      $('pinsBtn').click()
+      $('pinsBtn').onclick()
+      ;($('pinList').querySelector('button') || $('pinName')).focus()
     })
-  }
-  colorInput($('body'), s.pinColor, (v) => (s.pinColor = v))
-  if (s.pins.length >= 5) return
-  $('body').insertAdjacentHTML(
-    'beforeend',
-    '<input id="pinName" placeholder="Landmark name" maxlength="35"><input id="pinURL" placeholder="Latitude, longitude or map link">',
+    list.append(el)
+  })
+  colorInput(document.querySelector('.sheet .switch'), s.pinColor, (v) => {
+    s.pinColor = v
+    for (const el of list.querySelectorAll('.icon')) if (el.parentNode.matches('.item')) el.style.color = v
+  })
+  if (full) return
+  const add = button(
+    document.querySelector('.sheet .pick'),
+    '',
+    () => {
+      const name = $('pinName').value.trim()
+      close()
+      picking = { label: name }
+      status('Tap the poster to place your landmark.')
+      paper.scrollIntoView({ block: 'center' })
+    },
+    '',
   )
-  button($('body'), 'Add landmark', () => {
+  add.type = 'button'
+  add.innerHTML =
+    icon('<circle cx="12" cy="12" r="7"/><path d="M12 2v6m0 8v6M2 12h6m8 0h6"/>') + 'Choose on poster'
+  $('pinURL').oninput = () => {
+    $('pinURL').removeAttribute('aria-invalid')
+    $('notice').textContent = ''
+  }
+  $('pinForm').onsubmit = (e) => {
+    e.preventDefault()
     try {
       const p = parsePin($('pinURL').value.trim())
       const [x, y] = point(p, place),
         [l, t, r, b] = footprint()
       if (x < l || x > r || y < t || y > b)
-        throw Error('Outside this map. Zoom out or change the location.')
-      s.pins.push({ ...p, label: $('pinName').value })
+        throw Error('That place is outside this map. Zoom out or change the location.')
+      s.pins.push({ ...p, label: $('pinName').value.trim() })
       draw()
-      close()
+      $('pinsBtn').onclick()
+      $('notice').textContent = 'Pin added.'
+      ;($('pinName') || $('pinList').lastChild.querySelector('button')).focus()
     } catch (e) {
       $('notice').textContent = e.message
+      $('pinURL').setAttribute('aria-invalid', true)
+      $('pinURL').focus()
     }
-  })
-  button($('body'), 'Pick on poster', () => {
-    picking = { label: $('pinName').value }
-    close()
-    status('Tap the poster to place your landmark.')
-    paper.scrollIntoView({ block: 'center' })
-  })
+  }
 }
 function snapshot() {
   const state = structuredClone(s)
@@ -1357,7 +1624,6 @@ async function start() {
       theme: themes.findIndex((t) => t.slug === 'default'),
       mosaic: true,
       hatch: true,
-      fade: false,
       detail: true,
       fills: ['#433633', '#ff5e5b'],
       ratio: '1:1',
