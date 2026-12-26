@@ -16,23 +16,22 @@ function drawMap(data) {
     '<path id="'+key+'" d="'+d+'" fill-rule="evenodd" stroke-width="'+(widths[key]||0)+'"/>'
   ).join('')
   $('paper').innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="3600" height="4800" viewBox="0 0 810 1080" role="img" aria-label="Map poster">
-    <rect width="810" height="1080" id="background"/>
+    <rect width="100%" height="100%" id="background"/>
     <g id="roads" stroke-linejoin="round" stroke-linecap="round">${paths}</g>
     <linearGradient id="fade" x2="0" y2="100%">
       <stop/><stop offset=".22" stop-opacity="0"/><stop offset=".68" stop-opacity="0"/>
       <stop offset=".88" stop-opacity=".94"/><stop offset="1"/>
     </linearGradient>
-    <rect width="810" height="1080" fill="url(#fade)"/>
+    <rect width="100%" height="100%" fill="url(#fade)"/>
     <g id="labels" text-anchor="middle" font-family="Arial,sans-serif">
       <text id="heading" x="405" y="920" font-weight="bold"/>
       <path d="M325 944h160" stroke="currentColor"/>
       <text id="country" x="405" y="976" letter-spacing="3"/>
       <text id="location" x="405" y="1009" font-size="14"/>
-      <text x="796" y="1067" font-size="10" text-anchor="end">© OpenStreetMap contributors</text>
+      <text id="credit" x="796" y="1067" font-size="10" text-anchor="end">© OpenStreetMap contributors</text>
     </g></svg>`
   styleMap(theme)
-  zoom()
-  labels()
+  resizePoster()
 }
 
 function styleMap(t) {
@@ -49,6 +48,29 @@ function styleMap(t) {
   }
 }
 
+function resizePoster() {
+  const [w,h] = $('ratio').value.split(':').map(Number)
+  const ratio = w/h
+  const width = 1080*ratio
+  const unit = 4800/Math.max(w,h)
+  $('paper').style.setProperty('--ratio',ratio)
+  $('dimensions').textContent = w*unit+' × '+h*unit+' px'
+  // Keep the same relative zoom inside the available 16.2 × 21.6 km map.
+  const area = $('area')
+  const fraction = (area.value-area.min)/(area.max-area.min)
+  area.max = Math.min(216,Math.floor(162/ratio))
+  area.value = Number(area.min)+fraction*(area.max-area.min)
+  const svg = $('paper').firstElementChild
+  if (!svg) return
+  svg.setAttribute('width',w*unit)
+  svg.setAttribute('height',h*unit)
+  svg.setAttribute('viewBox',[(810-width)/2,0,width,1080].join(' '))
+  for (const rect of svg.querySelectorAll('rect')) rect.setAttribute('x',(810-width)/2)
+  $('credit').setAttribute('x',391+width/2)
+  zoom()
+  labels()
+}
+
 function zoom() {
   const height = $('area').value / 10
   $('distance').value = height.toFixed(1)+' km'
@@ -63,7 +85,7 @@ function labels() {
     el.textContent = $(input).value.toUpperCase()
     el.style.fontSize = size+'px'
     el.style.letterSpacing = space+'px'
-    const scale = Math.min(1,720/(el.getComputedTextLength() || 1))
+    const scale = Math.min(1,Math.min(900,$('paper').firstElementChild.viewBox.baseVal.width*.89)/(el.getComputedTextLength() || 1))
     el.style.fontSize = size*scale+'px'
     el.style.letterSpacing = space*scale+'px'
   }
@@ -131,7 +153,7 @@ async function load(query) {
 async function download(format) {
   lock(true)
   status('Preparing '+format.toUpperCase()+'…')
-  let url
+  let url, message = ''
   try {
     const source = new XMLSerializer().serializeToString($('paper').firstElementChild)
     url = URL.createObjectURL(new Blob([source],{type:'image/svg+xml'}))
@@ -139,11 +161,29 @@ async function download(format) {
       const img = new Image()
       img.src = url
       await img.decode()
-      const canvas = document.createElement('canvas')
-      canvas.width = 3600
-      canvas.height = 4800
-      canvas.getContext('2d').drawImage(img,0,0)
-      const png = await new Promise(resolve=>canvas.toBlob(resolve))
+      // Some mobile browsers cannot allocate a full print-size canvas.
+      let png
+      for (const scale of [1, .5]) {
+        const canvas = document.createElement('canvas')
+        canvas.width = img.naturalWidth*scale
+        canvas.height = img.naturalHeight*scale
+        try {
+          const ctx = canvas.getContext('2d')
+          if (!ctx) continue
+          ctx.drawImage(img,0,0,canvas.width,canvas.height)
+          if (!ctx.getImageData(0,0,1,1).data[3]) continue
+          png = await new Promise(resolve=>canvas.toBlob(resolve))
+          if (png) {
+            if (scale < 1) message = 'Saved at '+canvas.width+' × '+canvas.height+' px due to device limits.'
+            break
+          }
+        } catch (error) {
+          if (scale < 1) throw error
+        } finally {
+          canvas.width = canvas.height = 0
+        }
+      }
+      if (!png) throw Error('PNG encoding failed')
       URL.revokeObjectURL(url)
       url = URL.createObjectURL(png)
     }
@@ -151,7 +191,7 @@ async function download(format) {
     a.href = url
     a.download = place.name+'-'+theme.name+'.'+format
     a.click()
-    status('')
+    status(message)
   } catch { status('Export failed. Try SVG or another browser.') }
   finally {
     setTimeout(()=>URL.revokeObjectURL(url),30000)
@@ -159,13 +199,24 @@ async function download(format) {
   }
 }
 
+const tabs = document.querySelectorAll('nav button')
+function showPanel(tab) {
+  for (const b of tabs) {
+    b.setAttribute('aria-pressed',b === tab)
+    $(b.getAttribute('aria-controls')).classList.toggle('active',b === tab)
+  }
+}
+for (const tab of tabs) tab.onclick = ()=>showPanel(tab)
+$('ratio').onchange = resizePoster
 $('search').onsubmit = e => { e.preventDefault(); load($('city').value.trim()) }
 $('area').oninput = zoom
 for (const id of ['title','subtitle','coords']) $(id).oninput = labels
 for (const id of ['png','svg']) $(id).onclick = ()=>download(id)
 $('reset').onclick = ()=>{
   theme = themes[0]
-  $('area').value = 216
+  showPanel(tabs[0])
+  $('ratio').value = '3:4'
+  $('area').value = $('area').max
   $('coords').checked = true
   load('Vadodara')
 }
